@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 
 	machineryEnvVars "github.com/uselagoon/machinery/utils/variables"
@@ -45,21 +44,16 @@ func mongoHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func cleanMongoOutput(docs []bson.M) string {
-	valStr := fmt.Sprint(docs)
-	r := regexp.MustCompile(`"Key":"(LAGOON_\w+)","value":"([^"]+)"`)
-	matches := r.FindAllStringSubmatch(valStr, -1)
-	var mongoResults []string
-	for _, str := range matches {
-		mongoResults = append(mongoResults, fmt.Sprintf("%s %s", str[1], str[2]))
-	}
 	b := new(bytes.Buffer)
-	for _, value := range mongoResults {
-		v := strings.SplitN(value, " ", 2)
-		fmt.Fprintf(b, "\"%s=%s\"\n", v[0], v[1])
+	for _, doc := range docs {
+		key, _ := doc["Key"].(string)
+		value, _ := doc["value"].(string)
+		if strings.HasPrefix(key, "LAGOON_") && value != "" {
+			fmt.Fprintf(b, "\"%s=%s\"\n", key, value)
+		}
 	}
 	host := fmt.Sprintf(`"SERVICE_HOST=%s"`, mongoHost)
-	mongoOutput := host + "\n" + b.String()
-	return mongoOutput
+	return host + "\n" + b.String()
 }
 
 func mongoConnector(connectionString string, database string) string {
