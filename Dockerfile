@@ -1,12 +1,22 @@
-FROM golang:1.26-alpine
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+
+ARG TARGETOS
+ARG TARGETARCH
 
 WORKDIR /internal-services-test
 
-ADD . .
+COPY go.mod go.sum ./
+RUN go mod download
 
-RUN go get github.com/joho/godotenv
+COPY . .
 
-RUN go build && chmod +x ./internal-services-test
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o internal-services-test .
+
+FROM alpine:3
+
+WORKDIR /internal-services-test
+
+COPY --from=builder /internal-services-test/internal-services-test .
 
 ENV STORAGE_LOCATION='/app/files'
 
